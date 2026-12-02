@@ -145,6 +145,12 @@ h1.big{font-family:'Fredoka One',sans-serif;font-size:clamp(2.2rem,8vw,3.6rem);t
 .mq{display:grid;width:100%;height:100%;align-content:center;justify-items:center;align-items:center;padding:.15rem}
 .mq span{font-size:1rem;font-size:var(--q,1rem);line-height:1}
 
+.sign.q{width:92%;min-width:0;min-height:0;container-type:inline-size;padding:.3rem .15rem}
+.sq{display:grid;width:100%;justify-items:center;align-items:center}
+.sq span{font-size:1.4rem;font-size:min(1.9rem,calc(80cqw / var(--c,3)));line-height:1.1}
+.sign.q{overflow:hidden}.sign.q .mq{height:auto;padding:.1rem 0}
+.car svg{display:block;width:3rem;height:3.5rem}
+
 </style></head><body>
 <template id="b-es"><div id="menu" class="screen active"><div class="wrap">
   <h1 class="big">🔢 Los Números</h1>
@@ -524,18 +530,36 @@ GAMES.read={id:'read',e:'📖',t:'Lee tu coche',round:function(){
 }};
 
 // ── conduce tu coche ──
-GAMES.drive={id:'drive',e:'🏎️',t:'Conduce tu coche',round:function(){
-  var n=pickNum(lo(),hi());var kind=(n<=20&&n>0&&G.round%2===0)?'qty':'num';
+var CAR_BACK='<svg viewBox="0 0 60 70" width="48" height="56" aria-hidden="true"><rect x="3" y="44" width="10" height="20" rx="3" fill="#222"/><rect x="47" y="44" width="10" height="20" rx="3" fill="#222"/><path d="M11 32Q13 9 30 9Q47 9 49 32Z" fill="#c62828"/><path d="M16 30Q18 14 30 14Q42 14 44 30Z" fill="#9ad7ff"/><rect x="6" y="28" width="48" height="32" rx="8" fill="#e53935"/><rect x="9" y="33" width="11" height="7" rx="2" fill="#ffca28"/><rect x="40" y="33" width="11" height="7" rx="2" fill="#ffca28"/><rect x="21" y="43" width="18" height="9" rx="2" fill="#fff"/><rect x="25" y="46" width="10" height="2.5" rx="1" fill="#777"/><rect x="8" y="54" width="44" height="6" rx="3" fill="#b71c1c"/></svg>';
+// dibujos de las señales: 1, 2 o 3 filas para que quepan en el cuadrado
+function signQty(n){
+  var rows=n<=5?1:n<=12?2:3,cols=Math.ceil(n/rows),em=pickEmoji();
+  var d=document.createElement('div');d.className='mq';d.style.gridTemplateColumns='repeat('+cols+',1fr)';
+  d.style.setProperty('--q',Math.min(68/cols,22).toFixed(1)+'cqw');
+  for(var i=0;i<n;i++){var sp=document.createElement('span');sp.textContent=em;d.appendChild(sp);}
+  return d;
+}
+var DRVMODE=0; // 0 = números, 1 = dibujos
+GAMES.drive={id:'drive',e:'🏎️',t:'Conduce tu coche',intro:function(){
+  $('prompt').textContent='¿Qué quieres ver en las señales?';var p=$('play');p.innerHTML='';
+  var box=document.createElement('div');box.className='range';
+  [['🔢 Con números',0],['🖼️ Con dibujos',1]].forEach(function(o){var b=document.createElement('button');b.className='chip'+(DRVMODE===o[1]?' on':'');b.textContent=o[0];b.dataset.m=o[1];
+    b.onclick=function(){DRVMODE=o[1];[].forEach.call(box.children,function(x){x.classList.toggle('on',+x.dataset.m===DRVMODE);});};box.appendChild(b);});
+  p.appendChild(box);
+  var go=document.createElement('button');go.className='btn g';go.textContent='▶ ¡Jugar!';go.id='drivego';go.onclick=nextRound;p.appendChild(go);
+},round:function(){
+  var qd=DRVMODE===1,qlo=qd?Math.max(1,lo()):lo(),qhi=qd?Math.min(20,hi()):hi();
+  var n=pickNum(qlo,qhi);var kind=qd?'qty':'num';
   setPrompt('Escucha y conduce al carril',n);later(function(){sayNum(n);},350);
-  var list=optList(n,3,lo(),hi());var corr=list.indexOf(n);
+  var list=optList(n,3,qlo,qhi);var corr=list.indexOf(n);
   var lanes=document.createElement('div');lanes.className='lanes';
-  var car=document.createElement('div');car.className='car';car.textContent='🚗';lanes.appendChild(car);
+  var car=document.createElement('div');car.className='car';car.innerHTML=CAR_BACK;lanes.appendChild(car);
   var cur=1;function place(){car.style.left=(16.67+cur*33.33)+'%';sfx('pop');}
   var signs=[];
   list.forEach(function(v,i){
     var ln=document.createElement('div');ln.className='lane';
     var s=document.createElement('div');s.className='sign';
-    if(kind==='qty')s.appendChild(qtyNode(v,v>10?'1rem':'1.3rem'));else{s.textContent=v;s.style.color=colorOf(v);}
+    if(kind==='qty'){s.classList.add('q');s.appendChild(signQty(v));}else{s.textContent=v;s.style.color=colorOf(v);}
     var dur=window.__fast?1100:(hi()<=10?7000:9500);s.style.animationDuration=(dur/1000)+'s';
     ln.appendChild(s);ln.onclick=function(){cur=i;place();};lanes.appendChild(ln);signs.push(s);
   });
@@ -1115,7 +1139,10 @@ function init(){
   document.title='Los Números';
   buildMenu();preloadClips();
   $('menurange').addEventListener('click',function(){buildMenu();});
-  [].forEach.call(document.querySelectorAll('[data-back]'),function(b){b.onclick=goMenu;});
+  [].forEach.call(document.querySelectorAll('[data-back]'),function(b){b.onclick=function(){
+    // En «Conduce tu coche», volver desde la partida lleva a elegir números o dibujos
+    if(G.cur&&G.cur.id==='drive'&&b.closest('#game')&&!document.getElementById('drivego')){openGame('drive');}else goMenu();
+  };});
   $('learntracebtn').onclick=function(){L.tracing=true;buildLearnTrace();};
   $('learnovclose').onclick=function(){L.tracing=false;buildLearnTrace();};
   $('learnprev').onclick=function(){learnStep(-1);};$('learnnext').onclick=function(){learnStep(1);};
@@ -1448,18 +1475,36 @@ GAMES.read={id:'read',e:'📖',t:'Read your car',round:function(){
 }};
 
 // ── conduce tu coche ──
-GAMES.drive={id:'drive',e:'🏎️',t:'Drive your car',round:function(){
-  var n=pickNum(lo(),hi());var kind=(n<=20&&n>0&&G.round%2===0)?'qty':'num';
+var CAR_BACK='<svg viewBox="0 0 60 70" width="48" height="56" aria-hidden="true"><rect x="3" y="44" width="10" height="20" rx="3" fill="#222"/><rect x="47" y="44" width="10" height="20" rx="3" fill="#222"/><path d="M11 32Q13 9 30 9Q47 9 49 32Z" fill="#c62828"/><path d="M16 30Q18 14 30 14Q42 14 44 30Z" fill="#9ad7ff"/><rect x="6" y="28" width="48" height="32" rx="8" fill="#e53935"/><rect x="9" y="33" width="11" height="7" rx="2" fill="#ffca28"/><rect x="40" y="33" width="11" height="7" rx="2" fill="#ffca28"/><rect x="21" y="43" width="18" height="9" rx="2" fill="#fff"/><rect x="25" y="46" width="10" height="2.5" rx="1" fill="#777"/><rect x="8" y="54" width="44" height="6" rx="3" fill="#b71c1c"/></svg>';
+// dibujos de las señales: 1, 2 o 3 filas para que quepan en el cuadrado
+function signQty(n){
+  var rows=n<=5?1:n<=12?2:3,cols=Math.ceil(n/rows),em=pickEmoji();
+  var d=document.createElement('div');d.className='mq';d.style.gridTemplateColumns='repeat('+cols+',1fr)';
+  d.style.setProperty('--q',Math.min(68/cols,22).toFixed(1)+'cqw');
+  for(var i=0;i<n;i++){var sp=document.createElement('span');sp.textContent=em;d.appendChild(sp);}
+  return d;
+}
+var DRVMODE=0; // 0 = números, 1 = dibujos
+GAMES.drive={id:'drive',e:'🏎️',t:'Drive your car',intro:function(){
+  $('prompt').textContent='What do you want to see on the signs?';var p=$('play');p.innerHTML='';
+  var box=document.createElement('div');box.className='range';
+  [['🔢 With numbers',0],['🖼️ With pictures',1]].forEach(function(o){var b=document.createElement('button');b.className='chip'+(DRVMODE===o[1]?' on':'');b.textContent=o[0];b.dataset.m=o[1];
+    b.onclick=function(){DRVMODE=o[1];[].forEach.call(box.children,function(x){x.classList.toggle('on',+x.dataset.m===DRVMODE);});};box.appendChild(b);});
+  p.appendChild(box);
+  var go=document.createElement('button');go.className='btn g';go.textContent='▶ Play!';go.id='drivego';go.onclick=nextRound;p.appendChild(go);
+},round:function(){
+  var qd=DRVMODE===1,qlo=qd?Math.max(1,lo()):lo(),qhi=qd?Math.min(20,hi()):hi();
+  var n=pickNum(qlo,qhi);var kind=qd?'qty':'num';
   setPrompt('Listen and drive to the lane',n);later(function(){sayNum(n);},350);
-  var list=optList(n,3,lo(),hi());var corr=list.indexOf(n);
+  var list=optList(n,3,qlo,qhi);var corr=list.indexOf(n);
   var lanes=document.createElement('div');lanes.className='lanes';
-  var car=document.createElement('div');car.className='car';car.textContent='🚗';lanes.appendChild(car);
+  var car=document.createElement('div');car.className='car';car.innerHTML=CAR_BACK;lanes.appendChild(car);
   var cur=1;function place(){car.style.left=(16.67+cur*33.33)+'%';sfx('pop');}
   var signs=[];
   list.forEach(function(v,i){
     var ln=document.createElement('div');ln.className='lane';
     var s=document.createElement('div');s.className='sign';
-    if(kind==='qty')s.appendChild(qtyNode(v,v>10?'1rem':'1.3rem'));else{s.textContent=v;s.style.color=colorOf(v);}
+    if(kind==='qty'){s.classList.add('q');s.appendChild(signQty(v));}else{s.textContent=v;s.style.color=colorOf(v);}
     var dur=window.__fast?1100:(hi()<=10?7000:9500);s.style.animationDuration=(dur/1000)+'s';
     ln.appendChild(s);ln.onclick=function(){cur=i;place();};lanes.appendChild(ln);signs.push(s);
   });
@@ -2039,7 +2084,10 @@ function init(){
   document.title='Numbers';
   buildMenu();preloadClips();
   $('menurange').addEventListener('click',function(){buildMenu();});
-  [].forEach.call(document.querySelectorAll('[data-back]'),function(b){b.onclick=goMenu;});
+  [].forEach.call(document.querySelectorAll('[data-back]'),function(b){b.onclick=function(){
+    // En «Conduce tu coche», volver desde la partida lleva a elegir números o dibujos
+    if(G.cur&&G.cur.id==='drive'&&b.closest('#game')&&!document.getElementById('drivego')){openGame('drive');}else goMenu();
+  };});
   $('learntracebtn').onclick=function(){L.tracing=true;buildLearnTrace();};
   $('learnovclose').onclick=function(){L.tracing=false;buildLearnTrace();};
   $('learnprev').onclick=function(){learnStep(-1);};$('learnnext').onclick=function(){learnStep(1);};
