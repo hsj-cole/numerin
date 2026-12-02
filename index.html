@@ -150,6 +150,24 @@ h1.big{font-family:'Fredoka One',sans-serif;font-size:clamp(2.2rem,8vw,3.6rem);t
 .sq span{font-size:1.4rem;font-size:min(1.9rem,calc(80cqw / var(--c,3)));line-height:1.1}
 .sign.q{overflow:hidden}.sign.q .mq{height:auto;padding:.1rem 0}
 .car svg{display:block;width:3rem;height:3.5rem}
+.lakev{position:relative;width:100%;max-width:22rem;height:22rem;flex:none;border-radius:1.2rem;overflow:hidden;background:linear-gradient(180deg,#1e88e5,#1565c0);box-shadow:0 .3rem 0 rgba(0,0,0,.15)}
+.lk-top,.lk-bot{position:absolute;left:0;right:0;height:3rem;background:linear-gradient(#35b06a,#1a7a3e);display:flex;align-items:center;justify-content:center;font-size:1.5rem;z-index:1}
+.lk-top{top:0}.lk-bot{bottom:0}
+.lp{position:absolute;width:4.6rem;height:2.6rem;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse at 35% 30%,#81c784,#388e3c 65%,#1b5e20);border:.15rem solid #1b5e20;box-shadow:0 .25rem .5rem rgba(0,0,0,.35);color:#fff;font-family:'Fredoka One',sans-serif;font-size:1.5rem;text-shadow:0 .1rem 0 rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;z-index:2}
+.lp.done{width:2rem;height:1.2rem;opacity:.5;pointer-events:none}
+.lp.ok{background:radial-gradient(ellipse at 35% 30%,#fff59d,#9ccc65 65%,#2e7d32)}
+.lp.no{animation:shake .4s;background:radial-gradient(ellipse at 35% 30%,#ef9a9a,#d32f2f 70%)}
+.lfrog{position:absolute;font-size:2.2rem;line-height:1;transform:translateX(-50%);transition:left .35s ease,bottom .45s cubic-bezier(.34,1.4,.64,1);z-index:3;pointer-events:none}
+#prompt .eq{font-family:'Fredoka One',sans-serif;font-size:2.2rem}
+
+.lakev{height:22rem}
+.lrow{position:absolute;left:0;right:0;height:2.4rem;transition:transform .4s ease,opacity .4s ease;transform-origin:center bottom;z-index:2;pointer-events:none}
+.lrow .lp{bottom:0;height:2.3rem;pointer-events:none}
+.lrow.act .lp{pointer-events:auto}
+.lrow.fut .lp{color:transparent;text-shadow:none}
+.lrow.past .lp{color:transparent;text-shadow:none;filter:saturate(.6)}
+.lrow.past .lp.ok{filter:none;color:#fff}
+.lakev .lp.done{display:none}
 
 </style></head><body>
 <template id="b-es"><div id="menu" class="screen active"><div class="wrap">
@@ -969,22 +987,38 @@ GAMES.egg={id:'egg',e:'🥚',t:'Rompe el huevo',round:function(){
 // ── salta la rana ──
 var FROGSTEP=1,FROGDIR='+';
 function frogSteps(){var l=[1,2,3,5,10,100].filter(function(s){return hi()>=Math.max(2*s,s+2);});return l.length?l:[1];}
+var FROGMODE=0,LAKELVL=0; // FROGMODE 0 = saltar al número, 1 = cruzar el lago con sumas
+function lakeRange(){return LAKELVL===0?[2,10]:LAKELVL===1?[10,20]:[21,100];} // el lago no depende del rango elegido en el menú
 GAMES.frog={id:'frog',e:'🐸',t:'Salta la rana',intro:function(){
   var steps=frogSteps();if(FROGSTEP!==0&&steps.indexOf(FROGSTEP)<0)FROGSTEP=1;
-  $('prompt').textContent='¿Cómo quieres saltar?';var p=$('play');p.innerHTML='';
-  function chips(title,items,get,set){
-    var lb=document.createElement('div');lb.className='lbl';lb.textContent=title;p.appendChild(lb);
+  $('prompt').textContent='¿A qué quieres jugar?';var p=$('play');p.innerHTML='';
+  function chips(host,title,items,get,set){
+    var lb=document.createElement('div');lb.className='lbl';lb.textContent=title;host.appendChild(lb);
     var box=document.createElement('div');box.className='range';
     items.forEach(function(it){var b=document.createElement('button');b.className='chip'+(get()===it[0]?' on':'');b.textContent=it[1];
       b.onclick=function(){set(it[0]);[].forEach.call(box.children,function(x,j){x.classList.toggle('on',items[j][0]===get());});};box.appendChild(b);});
-    p.appendChild(box);
+    host.appendChild(box);
   }
-  var sl=steps.map(function(s){return [s,s===1?'De 1 en 1':'De '+s+' en '+s];});
-  if(steps.length>1)sl.push([0,'Mezcla']);
-  chips('Tamaño del salto',sl,function(){return FROGSTEP;},function(v){FROGSTEP=v;});
-  chips('¿Suma o resta?',[['+','➕ Sumar'],['-','➖ Restar'],['±','➕➖ Las dos']],function(){return FROGDIR;},function(v){FROGDIR=v;});
-  var go=document.createElement('button');go.className='btn g';go.id='froggo';go.textContent='▶ ¡Jugar!';go.onclick=nextRound;p.appendChild(go);
+  var modeHost=document.createElement('div');modeHost.style.cssText='display:flex;flex-direction:column;align-items:center;gap:.5rem;width:100%';
+  var opt=document.createElement('div');opt.style.cssText='display:flex;flex-direction:column;align-items:center;gap:.6rem;width:100%';
+  function fill(){
+    opt.innerHTML='';
+    if(FROGMODE===0){
+      var sl=steps.map(function(s){return [s,s===1?'De 1 en 1':'De '+s+' en '+s];});
+      if(steps.length>1)sl.push([0,'Mezcla']);
+      chips(opt,'Tamaño del salto',sl,function(){return FROGSTEP;},function(v){FROGSTEP=v;});
+      chips(opt,'¿Suma o resta?',[['+','➕ Sumar'],['-','➖ Restar'],['±','➕➖ Las dos']],function(){return FROGDIR;},function(v){FROGDIR=v;});
+    }else{
+      var lv=[[0,'0 – 10'],[1,'10 – 20'],[2,'Más de 20']];
+      chips(opt,'Resultado de la suma',lv,function(){return LAKELVL;},function(v){LAKELVL=v;});
+    }
+  }
+  chips(modeHost,'Tipo de juego',[[0,'🐸 Saltar al número'],[1,'🪷 Cruzar el lago']],function(){return FROGMODE;},function(v){FROGMODE=v;fill();});
+  p.appendChild(modeHost);p.appendChild(opt);fill();
+  var go=document.createElement('button');go.className='btn g';go.id='froggo';go.textContent='▶ ¡Jugar!';
+  go.onclick=function(){G.total=FROGMODE===1?6:10;nextRound();};p.appendChild(go);
 },round:function(){
+  if(FROGMODE===1)return lakeRound();
   var m=hi(),pool=FROGSTEP===0?frogSteps():[FROGSTEP];
   var st,a,t=0,ok=false;
   while(!ok&&t<200){
@@ -1020,6 +1054,68 @@ GAMES.frog={id:'frog',e:'🐸',t:'Salta la rana',intro:function(){
   $('play').appendChild(lake);
   G.sol=function(){els.forEach(function(e){if(+e.dataset.v===ans)e.click();});};
 }};
+
+
+// ── rana: cruzar el lago con sumas (filas de nenúfares como en Silabín) ──
+var LK_STEP=2.45,LK_BASE=2.6,LK_XS=[20,50,80];
+function lkRowB(i){return LK_BASE+i*LK_STEP;}
+function lakeBuild(){
+  var rg=lakeRange(),Q=[],prev=-1;
+  for(var i=0;i<G.total;i++){
+    var r,t=0;do{r=rnd(rg[0],rg[1]);t++;}while(r===prev&&rg[1]>rg[0]&&t<20);prev=r;
+    var a=r>=2?rnd(1,r-1):rnd(0,r);
+    Q.push({a:a,b:r-a,r:r,opts:optList(r,3,rg[0],Math.max(rg[1],r))});
+  }
+  var el=document.createElement('div');el.className='lakev';
+  var top=document.createElement('div');top.className='lk-top';top.textContent='🌺 🏝️ 🌺';el.appendChild(top);
+  var bot=document.createElement('div');bot.className='lk-bot';bot.textContent='🌿';el.appendChild(bot);
+  var L={el:el,Q:Q,rows:[],x:50,fb:'0.3rem',busy:false};
+  var frog=document.createElement('div');frog.className='lfrog';frog.textContent='🐸';frog.style.left='50%';frog.style.bottom=L.fb;L.frog=frog;
+  Q.forEach(function(q,i){
+    var row=document.createElement('div');row.className='lrow';row.style.bottom=lkRowB(i)+'rem';
+    q.pads=[];
+    q.opts.forEach(function(v,k){
+      var p=document.createElement('button');p.className='lp';p.style.left=LK_XS[k]+'%';p.textContent=v;p.dataset.v=v;
+      p.onclick=function(){lakePick(i,k,p);};
+      row.appendChild(p);q.pads.push(p);
+    });
+    el.appendChild(row);L.rows.push(row);
+  });
+  el.appendChild(frog);G.lake=L;
+}
+function lakeSet(act){
+  var L=G.lake;
+  L.rows.forEach(function(row,i){
+    var d=i-act,sc,op;
+    if(d<0){sc=.7;op=.3;}else if(d===0){sc=1;op=1;}else{sc=Math.max(.6,1-d*.08);op=Math.max(.4,1-d*.14);}
+    row.style.transform='scale('+sc+')';row.style.opacity=op;
+    row.classList.toggle('act',d===0);row.classList.toggle('past',d<0);row.classList.toggle('fut',d>0);
+  });
+}
+function lakePick(i,k,p){
+  var L=G.lake;if(!L||L.busy||G.locked||G.round-1!==i)return;
+  var q=L.Q[i];L.busy=true;
+  L.frog.style.left=LK_XS[k]+'%';L.frog.style.bottom=(lkRowB(i)+0.1)+'rem';
+  later(function(){
+    L.busy=false;var v=+p.dataset.v,ok=v===q.r;
+    if(ok){p.classList.add('ok');L.x=LK_XS[k];L.fb=(lkRowB(i)+0.1)+'rem';sayNum(q.r);
+      if(G.round>=G.total){later(function(){L.frog.style.left='50%';L.frog.style.bottom=(lkRowB(G.total)+0.1)+'rem';},500);}}
+    else{p.classList.add('no');later(function(){p.classList.remove('no');L.frog.style.left=L.x+'%';L.frog.style.bottom=L.fb;},500);}
+    judge(ok,null,function(){
+      q.pads.forEach(function(e,kk){if(+e.dataset.v===q.r){e.classList.add('ok');L.x=LK_XS[kk];L.fb=(lkRowB(i)+0.1)+'rem';L.frog.style.left=L.x+'%';L.frog.style.bottom=L.fb;}});
+    });
+  },650);
+}
+function lakeRound(){
+  if(G.round===1||!G.lake)lakeBuild();
+  var L=G.lake,i=G.round-1,q=L.Q[i];
+  var pr=$('prompt');pr.innerHTML='';var sp=document.createElement('span');sp.className='eq';sp.textContent=q.a+' + '+q.b+' = ?';pr.appendChild(sp);
+  function sayEq(){sayPhrase([q.a,'mas',q.b],numWord(q.a)+' más '+numWord(q.b));}
+  var rb=document.createElement('button');rb.className='say';rb.textContent='🔊';rb.setAttribute('aria-label','Escuchar');rb.onclick=sayEq;pr.appendChild(rb);
+  later(sayEq,350);
+  $('play').appendChild(L.el);lakeSet(i);
+  G.sol=function(){q.pads.forEach(function(e){if(+e.dataset.v===q.r)e.click();});};
+}
 
 // ── sumas y restas ──
 GAMES.math={id:'math',e:'➕',t:'Sumas y restas',round:function(){
@@ -1141,7 +1237,8 @@ function init(){
   $('menurange').addEventListener('click',function(){buildMenu();});
   [].forEach.call(document.querySelectorAll('[data-back]'),function(b){b.onclick=function(){
     // En «Conduce tu coche», volver desde la partida lleva a elegir números o dibujos
-    if(G.cur&&G.cur.id==='drive'&&b.closest('#game')&&!document.getElementById('drivego')){openGame('drive');}else goMenu();
+    var gid=G.cur&&{drive:'drivego',frog:'froggo',memory:'memgo'}[G.cur.id];
+    if(gid&&b.closest('#game')&&!document.getElementById(gid)){openGame(G.cur.id);}else goMenu();
   };});
   $('learntracebtn').onclick=function(){L.tracing=true;buildLearnTrace();};
   $('learnovclose').onclick=function(){L.tracing=false;buildLearnTrace();};
@@ -1914,22 +2011,38 @@ GAMES.egg={id:'egg',e:'🥚',t:'Crack the egg',round:function(){
 // ── salta la rana ──
 var FROGSTEP=1,FROGDIR='+';
 function frogSteps(){var l=[1,2,3,5,10,100].filter(function(s){return hi()>=Math.max(2*s,s+2);});return l.length?l:[1];}
+var FROGMODE=0,LAKELVL=0; // FROGMODE 0 = saltar al número, 1 = cruzar el lago con sumas
+function lakeRange(){return LAKELVL===0?[2,10]:LAKELVL===1?[10,20]:[21,100];} // el lago no depende del rango elegido en el menú
 GAMES.frog={id:'frog',e:'🐸',t:'Jump, frog!',intro:function(){
   var steps=frogSteps();if(FROGSTEP!==0&&steps.indexOf(FROGSTEP)<0)FROGSTEP=1;
-  $('prompt').textContent='How do you want to jump?';var p=$('play');p.innerHTML='';
-  function chips(title,items,get,set){
-    var lb=document.createElement('div');lb.className='lbl';lb.textContent=title;p.appendChild(lb);
+  $('prompt').textContent='What do you want to play?';var p=$('play');p.innerHTML='';
+  function chips(host,title,items,get,set){
+    var lb=document.createElement('div');lb.className='lbl';lb.textContent=title;host.appendChild(lb);
     var box=document.createElement('div');box.className='range';
     items.forEach(function(it){var b=document.createElement('button');b.className='chip'+(get()===it[0]?' on':'');b.textContent=it[1];
       b.onclick=function(){set(it[0]);[].forEach.call(box.children,function(x,j){x.classList.toggle('on',items[j][0]===get());});};box.appendChild(b);});
-    p.appendChild(box);
+    host.appendChild(box);
   }
-  var sl=steps.map(function(s){return [s,s===1?'By 1s':'By '+s+'s'];});
-  if(steps.length>1)sl.push([0,'Mix']);
-  chips('Jump size',sl,function(){return FROGSTEP;},function(v){FROGSTEP=v;});
-  chips('Add or subtract?',[['+','➕ Add'],['-','➖ Subtract'],['±','➕➖ Both']],function(){return FROGDIR;},function(v){FROGDIR=v;});
-  var go=document.createElement('button');go.className='btn g';go.id='froggo';go.textContent='▶ Play!';go.onclick=nextRound;p.appendChild(go);
+  var modeHost=document.createElement('div');modeHost.style.cssText='display:flex;flex-direction:column;align-items:center;gap:.5rem;width:100%';
+  var opt=document.createElement('div');opt.style.cssText='display:flex;flex-direction:column;align-items:center;gap:.6rem;width:100%';
+  function fill(){
+    opt.innerHTML='';
+    if(FROGMODE===0){
+      var sl=steps.map(function(s){return [s,s===1?'By 1s':'By '+s+'s'];});
+      if(steps.length>1)sl.push([0,'Mix']);
+      chips(opt,'Jump size',sl,function(){return FROGSTEP;},function(v){FROGSTEP=v;});
+      chips(opt,'Add or subtract?',[['+','➕ Add'],['-','➖ Subtract'],['±','➕➖ Both']],function(){return FROGDIR;},function(v){FROGDIR=v;});
+    }else{
+      var lv=[[0,'0 – 10'],[1,'10 – 20'],[2,'Over 20']];
+      chips(opt,'Sum result',lv,function(){return LAKELVL;},function(v){LAKELVL=v;});
+    }
+  }
+  chips(modeHost,'Game type',[[0,'🐸 Jump to the number'],[1,'🪷 Cross the lake']],function(){return FROGMODE;},function(v){FROGMODE=v;fill();});
+  p.appendChild(modeHost);p.appendChild(opt);fill();
+  var go=document.createElement('button');go.className='btn g';go.id='froggo';go.textContent='▶ Play!';
+  go.onclick=function(){G.total=FROGMODE===1?6:10;nextRound();};p.appendChild(go);
 },round:function(){
+  if(FROGMODE===1)return lakeRound();
   var m=hi(),pool=FROGSTEP===0?frogSteps():[FROGSTEP];
   var st,a,t=0,ok=false;
   while(!ok&&t<200){
@@ -1965,6 +2078,68 @@ GAMES.frog={id:'frog',e:'🐸',t:'Jump, frog!',intro:function(){
   $('play').appendChild(lake);
   G.sol=function(){els.forEach(function(e){if(+e.dataset.v===ans)e.click();});};
 }};
+
+
+// ── rana: cruzar el lago con sumas (filas de nenúfares como en Silabín) ──
+var LK_STEP=2.45,LK_BASE=2.6,LK_XS=[20,50,80];
+function lkRowB(i){return LK_BASE+i*LK_STEP;}
+function lakeBuild(){
+  var rg=lakeRange(),Q=[],prev=-1;
+  for(var i=0;i<G.total;i++){
+    var r,t=0;do{r=rnd(rg[0],rg[1]);t++;}while(r===prev&&rg[1]>rg[0]&&t<20);prev=r;
+    var a=r>=2?rnd(1,r-1):rnd(0,r);
+    Q.push({a:a,b:r-a,r:r,opts:optList(r,3,rg[0],Math.max(rg[1],r))});
+  }
+  var el=document.createElement('div');el.className='lakev';
+  var top=document.createElement('div');top.className='lk-top';top.textContent='🌺 🏝️ 🌺';el.appendChild(top);
+  var bot=document.createElement('div');bot.className='lk-bot';bot.textContent='🌿';el.appendChild(bot);
+  var L={el:el,Q:Q,rows:[],x:50,fb:'0.3rem',busy:false};
+  var frog=document.createElement('div');frog.className='lfrog';frog.textContent='🐸';frog.style.left='50%';frog.style.bottom=L.fb;L.frog=frog;
+  Q.forEach(function(q,i){
+    var row=document.createElement('div');row.className='lrow';row.style.bottom=lkRowB(i)+'rem';
+    q.pads=[];
+    q.opts.forEach(function(v,k){
+      var p=document.createElement('button');p.className='lp';p.style.left=LK_XS[k]+'%';p.textContent=v;p.dataset.v=v;
+      p.onclick=function(){lakePick(i,k,p);};
+      row.appendChild(p);q.pads.push(p);
+    });
+    el.appendChild(row);L.rows.push(row);
+  });
+  el.appendChild(frog);G.lake=L;
+}
+function lakeSet(act){
+  var L=G.lake;
+  L.rows.forEach(function(row,i){
+    var d=i-act,sc,op;
+    if(d<0){sc=.7;op=.3;}else if(d===0){sc=1;op=1;}else{sc=Math.max(.6,1-d*.08);op=Math.max(.4,1-d*.14);}
+    row.style.transform='scale('+sc+')';row.style.opacity=op;
+    row.classList.toggle('act',d===0);row.classList.toggle('past',d<0);row.classList.toggle('fut',d>0);
+  });
+}
+function lakePick(i,k,p){
+  var L=G.lake;if(!L||L.busy||G.locked||G.round-1!==i)return;
+  var q=L.Q[i];L.busy=true;
+  L.frog.style.left=LK_XS[k]+'%';L.frog.style.bottom=(lkRowB(i)+0.1)+'rem';
+  later(function(){
+    L.busy=false;var v=+p.dataset.v,ok=v===q.r;
+    if(ok){p.classList.add('ok');L.x=LK_XS[k];L.fb=(lkRowB(i)+0.1)+'rem';sayNum(q.r);
+      if(G.round>=G.total){later(function(){L.frog.style.left='50%';L.frog.style.bottom=(lkRowB(G.total)+0.1)+'rem';},500);}}
+    else{p.classList.add('no');later(function(){p.classList.remove('no');L.frog.style.left=L.x+'%';L.frog.style.bottom=L.fb;},500);}
+    judge(ok,null,function(){
+      q.pads.forEach(function(e,kk){if(+e.dataset.v===q.r){e.classList.add('ok');L.x=LK_XS[kk];L.fb=(lkRowB(i)+0.1)+'rem';L.frog.style.left=L.x+'%';L.frog.style.bottom=L.fb;}});
+    });
+  },650);
+}
+function lakeRound(){
+  if(G.round===1||!G.lake)lakeBuild();
+  var L=G.lake,i=G.round-1,q=L.Q[i];
+  var pr=$('prompt');pr.innerHTML='';var sp=document.createElement('span');sp.className='eq';sp.textContent=q.a+' + '+q.b+' = ?';pr.appendChild(sp);
+  function sayEq(){sayPhrase([q.a,'mas',q.b],numWord(q.a)+' and '+numWord(q.b));}
+  var rb=document.createElement('button');rb.className='say';rb.textContent='🔊';rb.setAttribute('aria-label','Listen');rb.onclick=sayEq;pr.appendChild(rb);
+  later(sayEq,350);
+  $('play').appendChild(L.el);lakeSet(i);
+  G.sol=function(){q.pads.forEach(function(e){if(+e.dataset.v===q.r)e.click();});};
+}
 
 // ── sumas y restas ──
 GAMES.math={id:'math',e:'➕',t:'Add and subtract',round:function(){
@@ -2086,7 +2261,8 @@ function init(){
   $('menurange').addEventListener('click',function(){buildMenu();});
   [].forEach.call(document.querySelectorAll('[data-back]'),function(b){b.onclick=function(){
     // En «Conduce tu coche», volver desde la partida lleva a elegir números o dibujos
-    if(G.cur&&G.cur.id==='drive'&&b.closest('#game')&&!document.getElementById('drivego')){openGame('drive');}else goMenu();
+    var gid=G.cur&&{drive:'drivego',frog:'froggo',memory:'memgo'}[G.cur.id];
+    if(gid&&b.closest('#game')&&!document.getElementById(gid)){openGame(G.cur.id);}else goMenu();
   };});
   $('learntracebtn').onclick=function(){L.tracing=true;buildLearnTrace();};
   $('learnovclose').onclick=function(){L.tracing=false;buildLearnTrace();};
